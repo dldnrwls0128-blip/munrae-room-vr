@@ -52,7 +52,8 @@ const panoSphere = new THREE.Mesh(new THREE.SphereGeometry(30, 96, 64), panoMat)
 const markers = new THREE.Group(); panoGroup.add(markers);
 
 const texCache = new Map();
-const panoUrl = (id, t = tod, r = room) => `panos/${r}/${t}/${id}.jpg`;
+const LOWRES = renderer.capabilities.maxTextureSize < 4096 || (isTouch && (navigator.deviceMemory || 4) <= 2);
+const panoUrl = (id, t = tod, r = room) => `${LOWRES ? 'panos_m' : 'panos'}/${r}/${t}/${id}.jpg`;
 function loadTex(url, onProg) {
   if (texCache.has(url)) return texCache.get(url);
   const pr = new Promise((res, rej) => texLoader.load(url, t => {
