@@ -29,7 +29,7 @@ const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 // ---------- state
 let room = D.rooms[new URLSearchParams(location.search).get('t')] ? new URLSearchParams(location.search).get('t') : D.start;
 let mode = 'pano', tod = new URLSearchParams(location.search).get('n') === '1' ? 'night' : 'day';
-let cur = null, yaw = 0, pitch = -0.05, fov = innerWidth < innerHeight ? 95 : 75, yawTarget = null, fovKick = 0;
+let cur = null, yaw = 0, pitch = -0.05, fov = innerWidth < innerHeight ? 88 : 72, yawTarget = null, fovKick = 0;
 const R = () => D.rooms[room];
 const P = id => R().panos.find(p => p.id === id);
 const toast = (t, ms = 1600) => { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), ms); };
@@ -125,7 +125,7 @@ async function goPano(id, opts = {}) {
   const p = P(id);
   try {
     const tex = await loadTex(panoUrl(id), e => { if (!cur && e.total) ldProgress(0.2 + 0.75 * e.loaded / e.total); });
-    if (opts.yaw !== undefined) { yaw = opts.yaw; pitch = -0.05; }
+    if (opts.yaw !== undefined) { yaw = tYaw = opts.yaw; pitch = tPitch = -0.05; vYaw = vPitch = 0; }
     else if (cur && !opts.keepYaw) { const c = P(cur); if (c) yawTarget = Math.atan2(p.x - c.x, p.y - c.y); }
     fovKick = cur ? -6 : 0;
     cur = id; buildMarkers(id); updateUI();
@@ -225,24 +225,42 @@ async function setMode(m) {
   $('#btnMode').classList.toggle('on', mode === 'walk'); refreshMenu(); updateUI();
 }
 
-// ---------- input: drag / tap / wheel
+// ---------- input: drag / tap / wheel (r2: 감쇠·관성, 상하 방향 수정, 페이지 스크롤 차단)
 const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2();
-let drag = null, pinch = null; const ptrs = new Map();
+const FOV_MIN = 50, FOV_MAX = 90;
+let drag = null, pinch = null, tYaw = null, tPitch = null, vYaw = 0, vPitch = 0; const ptrs = new Map();
 const cv = renderer.domElement;
-cv.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, e); cv.setPointerCapture(e.pointerId); if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() }; else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), f: fov }; drag = null; } hideHint(); });
+const syncT = () => { if (tYaw === null) { tYaw = yaw; tPitch = pitch; } };
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); ptrs.set(e.pointerId, e); cv.setPointerCapture(e.pointerId); syncT(); vYaw = vPitch = 0; yawTarget = null;
+  if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), lt: performance.now() };
+  else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), f: fov }; drag = null; }
+  hideHint();
+});
 cv.addEventListener('pointermove', e => {
-  if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, e);
-  if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); fov = THREE.MathUtils.clamp(pinch.f * pinch.d / d, 40, 105); return; }
-  if (!drag || gyroOn) return; const k = (camera.fov / innerHeight) * Math.PI / 180 * (isTouch ? 1.1 : 1);
-  yaw -= (e.clientX - drag.x) * k; pitch = THREE.MathUtils.clamp(pitch + (e.clientY - drag.y) * k, -1.45, 1.45); drag.x = e.clientX; drag.y = e.clientY; yawTarget = null;
+  if (!ptrs.has(e.pointerId)) return; e.preventDefault(); ptrs.set(e.pointerId, e);
+  if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); fov = THREE.MathUtils.clamp(pinch.f * pinch.d / Math.max(d, 1), FOV_MIN, FOV_MAX); return; }
+  if (!drag) return;
+  const k = THREE.MathUtils.degToRad(camera.fov) / innerHeight;          // 화면 1px = 시야 1px (손가락에 붙어 움직임)
+  const dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k; const now = performance.now(), dtm = Math.max(1, now - drag.lt);
+  if (gyroOn) { gyroOff += dx; }                                          // 자이로 중에는 좌우 기준만 보정
+  else { tYaw -= dx; tPitch = THREE.MathUtils.clamp(tPitch - dy, -1.4, 1.4); vYaw = -dx / dtm * 16; vPitch = -dy / dtm * 16; }
+  drag.x = e.clientX; drag.y = e.clientY; drag.lt = now;
 });
 const pend = e => {
   ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null;
-  if (drag && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8 && performance.now() - drag.t < 500) tap(e.clientX, e.clientY);
+  if (drag && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8 && performance.now() - drag.t < 500) { vYaw = vPitch = 0; tap(e.clientX, e.clientY); }
+  if (drag && performance.now() - drag.lt > 80) vYaw = vPitch = 0;      // 멈춘 뒤 떼면 관성 없음
   drag = null;
 };
 cv.addEventListener('pointerup', pend); cv.addEventListener('pointercancel', pend);
-cv.addEventListener('wheel', e => { fov = THREE.MathUtils.clamp(fov + e.deltaY * 0.03, 40, 105); }, { passive: true });
+cv.addEventListener('wheel', e => { e.preventDefault(); const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY; fov = THREE.MathUtils.clamp(fov * Math.exp(THREE.MathUtils.clamp(d, -120, 120) * 0.0015), FOV_MIN, FOV_MAX); }, { passive: false });
+['gesturestart', 'gesturechange', 'touchmove'].forEach(t => document.addEventListener(t, e => { if (e.target === cv || t !== 'touchmove') e.preventDefault(); }, { passive: false }));
+function stepLook(dt) {                                                   // 감쇠 + 관성
+  if (tYaw === null) return;
+  if (!drag && (Math.abs(vYaw) + Math.abs(vPitch)) > 1e-5) { tYaw += vYaw; tPitch = THREE.MathUtils.clamp(tPitch + vPitch, -1.4, 1.4); const f = Math.pow(0.004, dt); vYaw *= f; vPitch *= f; }
+  const a = 1 - Math.pow(0.0005, dt); yaw += (tYaw - yaw) * a; pitch += (tPitch - pitch) * a;
+}
 cv.addEventListener('dblclick', e => { if (mode !== 'walk') return; const h = pick(e.clientX, e.clientY, [floorPlane]); if (h) teleportTo(h.point); });
 function pick(x, y, objs) { ndc.set(x / innerWidth * 2 - 1, -y / innerHeight * 2 + 1); ray.setFromCamera(ndc, camera); return ray.intersectObjects(objs, true)[0]; }
 function tap(x, y) { if (mode !== 'pano') return; const h = pick(x, y, markers.children); if (h) { let o = h.object; while (o && !o.userData.to) o = o.parent; if (o) goPano(o.userData.to); } }
@@ -257,8 +275,8 @@ function gyroQuat(o) { const a = THREE.MathUtils.degToRad(o.alpha), b = THREE.Ma
 $('#btnGyro').onclick = async () => {
   if (!gyroOn && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { try { if (await DeviceOrientationEvent.requestPermission() !== 'granted') return toast('자이로 권한이 필요해요'); } catch (e) { return toast('자이로를 켤 수 없어요'); } }
   gyroOn = !gyroOn; $('#btnGyro').classList.toggle('on', gyroOn);
-  if (gyroOn) { setTimeout(() => { if (!ori) { gyroOn = false; $('#btnGyro').classList.remove('on'); toast('이 기기는 자이로를 지원하지 않아요'); } else { const e2 = new THREE.Euler().setFromQuaternion(gyroQuat(ori), 'YXZ'); gyroOff = -yaw - e2.y; } }, 400); }
-  else { const e2 = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); yaw = -e2.y; pitch = -e2.x; }
+  if (gyroOn) { setTimeout(() => { if (!ori) { gyroOn = false; $('#btnGyro').classList.remove('on'); toast('이 기기는 자이로를 지원하지 않아요'); } else { const e2 = new THREE.Euler().setFromQuaternion(gyroQuat(ori), 'YXZ'); gyroOff = -yaw - e2.y; } }, 1200); }
+  else { const e2 = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); yaw = tYaw = -e2.y; pitch = tPitch = -e2.x; vYaw = vPitch = 0; }
 };
 
 // ---------- buttons
@@ -321,7 +339,7 @@ function xrInput(dt) {
 const clock = new THREE.Clock(); let loopN = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta()); const xr = renderer.xr.isPresenting;
-  if (yawTarget !== null) { const d = ((yawTarget - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; yaw += d * Math.min(1, dt * 5); if (Math.abs(d) < 0.002) yawTarget = null; }
+  if (yawTarget !== null) { const d = ((yawTarget - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; yaw += d * Math.min(1, dt * 5); tYaw = yaw; tPitch = pitch; vYaw = vPitch = 0; if (Math.abs(d) < 0.002) yawTarget = null; } else stepLook(dt);
   fovKick *= Math.pow(0.02, dt);
   if (!xr) {
     if (gyroOn && ori) { const q = gyroQuat(ori); camera.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), gyroOff)).multiply(q); }
@@ -343,7 +361,7 @@ renderer.setAnimationLoop(() => {
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 // ---------- start
-window.__vr = { setRoom, setTod, setMode, goPano, look: (y, p = -0.05, f) => { yaw = y; pitch = p; yawTarget = null; if (f) fov = f; } };
+window.__vr = { state: () => ({ yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3), fov: +fov.toFixed(1), gyroOn }), setRoom, setTod, setMode, goPano, look: (y, p = -0.05, f) => { yaw = tYaw = y; pitch = tPitch = p; vYaw = vPitch = 0; yawTarget = null; if (f) fov = f; } };
 ldProgress(0.15, '360° 이미지 불러오는 중…');
 document.querySelectorAll('.typesw button').forEach(b => b.classList.toggle('on', b.dataset.room === room));
 $('#mmImg').src = `img/plan_${room}.webp`; $('#mmTitle').textContent = `${R().name} 평면`; $('#info').innerHTML = R().info;
