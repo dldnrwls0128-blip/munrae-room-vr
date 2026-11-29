@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#111111">
+<title>호텔 디 아르떼 문래 · 객실 VR (검토용)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="loader">
+  <div class="ld-box">
+    <div class="ld-type">THE ARTE MULLAE</div>
+    <div class="ld-title">객실 VR 체험</div>
+    <div class="ld-sub">호텔 디 아르떼 문래 · A1 / A2 타입</div>
+    <div class="ld-bar"><i id="ldbar"></i></div>
+    <div class="ld-msg" id="ldmsg">불러오는 중…</div>
+  </div>
+</div>
+<header id="top">
+  <div class="brand"><div class="typesw"><button data-room="a1" class="on">A1</button><button data-room="a2">A2</button></div><span id="roomTitle">현관</span></div>
+  <div class="tools">
+    <button id="btnMode" class="tbtn" title="자유 보행 / 360° 전환"><span class="ic">🚶</span><em>자유보행</em></button>
+    <button id="btnDN" class="tbtn" title="주간 / 야간"><span class="ic">☀︎</span><em>주간</em></button>
+    <button id="btnGyro" class="tbtn mobile-only" title="자이로"><span class="ic">◎</span><em>자이로</em></button>
+    <button id="btnMap" class="tbtn on" title="평면도"><span class="ic">▦</span><em>평면도</em></button>
+    <button id="btnFS" class="tbtn" title="전체화면"><span class="ic">⤢</span><em>전체</em></button>
+    <span id="vrSlot"></span>
+  </div>
+</header>
+<div id="minimap" class="open">
+  <div class="mm-head"><span id="mmTitle">A1 평면</span><button id="mmClose">✕</button></div>
+  <div class="mm-body"><img id="mmImg" src="img/plan_a1.webp" alt="평면도" draggable="false"><div id="mmDots"></div><div id="mmMe"><i></i></div></div>
+</div>
+<nav id="rooms"></nav>
+<div id="info"></div>
+<div id="walkHelp" class="hidden">
+  <span class="pc-only">W A S D 이동 · 드래그로 둘러보기 · 바닥 더블클릭 순간이동</span>
+  <span class="mobile-only">왼쪽 패드로 이동 · 화면을 끌어 둘러보기</span>
+</div>
+<div id="joy" class="hidden"><i></i></div>
+<div id="toast"></div>
+<div id="hint" class="hidden"><div class="hand">👆</div><b>화면을 끌어 둘러보세요</b><span>바닥의 원을 누르면 그 위치로 이동해요</span></div>
+<footer id="note">개인 검토용 시제품 · 도면 기반 CG(가정값 포함), 실제 시공과 다를 수 있음 · 욕실 내부 미포함</footer>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
