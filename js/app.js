@@ -92,7 +92,9 @@ function blocked(a, b) { for (let i = 1; i < 40; i++) { const t = i / 40, x = a.
 function buildMarkers(id) {
   markers.clear(); const p = P(id);
   for (const q of R().panos) {
-    if (q.id === id || blocked(p, q)) continue;
+    // r7: 욕실 파노는 지정 링크(only)로만 연결 (욕실 블록 차폐 판정 예외)
+    const lk = (p.only && p.only.includes(q.id)) || (q.only && q.only.includes(p.id));
+    if (q.id === id || (p.only && !lk) || (q.only && !lk) || (!lk && blocked(p, q))) continue;
     const rel = B2T(MM(q.x - p.x), MM(q.y - p.y), MM(q.floor - p.z) + 0.01);
     const g = new THREE.Group(); g.position.copy(rel); g.userData.to = q.id;
     const dist = Math.hypot(rel.x, rel.z); const sc = THREE.MathUtils.clamp(dist * 0.1, 0.16, 0.34);
