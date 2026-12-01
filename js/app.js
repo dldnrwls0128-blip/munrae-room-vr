@@ -109,10 +109,10 @@ function buildMarkers(id) {
 
 // ---------- in-VR menu (A1 / A2 / 주간·야간 / 보행)
 const vrMenu = new THREE.Group(); vrMenu.visible = false; scene.add(vrMenu);
-const menuItems = [['a1', 'A1'], ['a2', 'A2'], ['dn', '주간/야간'], ['mode', '360°/보행']];
+const menuItems = [['a1', 'A1'], ['a2', 'A2'], ['b1', 'B'], ['dn', '주간/야간'], ['mode', '360°/보행']];
 menuItems.forEach(([k, t], i) => {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.055), new THREE.MeshBasicMaterial({ map: labelTex(t), transparent: true, depthTest: false }));
-  m.position.set((i - 1.5) * 0.235, 0, 0); m.renderOrder = 5; m.userData.menu = k; vrMenu.add(m);
+  m.position.set((i - (menuItems.length - 1) / 2) * 0.235, 0, 0); m.renderOrder = 5; m.userData.menu = k; vrMenu.add(m);
 });
 function refreshMenu() { vrMenu.children.forEach(m => { const k = m.userData.menu; const on = (k === room) || (k === 'dn' && tod === 'night') || (k === 'mode' && mode === 'walk'); m.material.map.dispose(); m.material.map = labelTex(menuItems.find(x => x[0] === k)[1], on); }); }
 function placeMenu() {   // 사용자 앞 아래쪽(허리 높이)에 메뉴
@@ -160,8 +160,7 @@ function buildRooms() {
   const nav = $('#rooms'); nav.innerHTML = '';
   for (const p of R().panos) { const b = document.createElement('button'); b.textContent = p.name; b.dataset.id = p.id; b.onclick = () => go(p.id); nav.appendChild(b); }
 }
-const PL = D.plan;
-const planPct = (x, y) => [((PL.w / 2 + (x - PL.cx) / PL.mmpp) / PL.w * 100), ((PL.h / 2 - (y - PL.cy) / PL.mmpp) / PL.h * 100)];
+const planPct = (x, y) => { const PL = R().plan || D.plan; return [((PL.w / 2 + (x - PL.cx) / PL.mmpp) / PL.w * 100), ((PL.h / 2 - (y - PL.cy) / PL.mmpp) / PL.h * 100)]; };
 function buildDots() {
   const box = $('#mmDots'); box.innerHTML = '';
   for (const p of R().panos) { const [l, t] = planPct(p.x, p.y); const d = document.createElement('div'); d.className = 'd'; d.dataset.id = p.id; d.style.left = l + '%'; d.style.top = t + '%'; d.innerHTML = `<span>${p.name}</span>`; d.onclick = () => go(p.id); box.appendChild(d); }
@@ -198,7 +197,7 @@ function applyWalkLights() {
   scene.background = new THREE.Color(night ? 0x0b1020 : 0xdfe9f5);
   lights.add(new THREE.HemisphereLight(0xfff6ea, 0xb8a48a, night ? 0.12 : 0.55));
   if (!night) { const d = new THREE.DirectionalLight(0xfff2dc, 0.9); d.position.copy(B2T(1.6, 8, 3)); lights.add(d); }
-  for (const [x, y] of D.dls) { const l = new THREE.SpotLight(0xf4f7ff, night ? 3 : 0.6, 5, 1.1, 0.6, 1.5); l.position.copy(B2T(MM(x), MM(y), 2.47)); l.target.position.copy(B2T(MM(x), MM(y), 0)); lights.add(l, l.target); }
+  for (const [x, y] of (R().dls || D.dls)) { const l = new THREE.SpotLight(0xf4f7ff, night ? 3 : 0.6, 5, 1.1, 0.6, 1.5); l.position.copy(B2T(MM(x), MM(y), 2.47)); l.target.position.copy(B2T(MM(x), MM(y), 0)); lights.add(l, l.target); }
   if (night) {
     const warm = 0xffc78a;
     [[3.2, 3.82, 1.25, 3], [3.1, 4.87, 1.05, 1.2], [3.1, 2.97, 1.05, 1.2], [1.66, 5.1, 2.3, 2], [0.15, room === 'a1' ? 2.9 : 4.97, 2.05, 1]].forEach(([x, y, z, i]) => { const l = new THREE.PointLight(warm, i * 0.6, 3, 1.5); l.position.copy(B2T(x, y, z)); lights.add(l); });
@@ -320,7 +319,7 @@ function ctrlRay(c) { tmpM.identity().extractRotation(c.matrixWorld); ray.ray.or
 function xrSelect(c) {
   ctrlRay(c);
   const m = ray.intersectObjects(vrMenu.children, false)[0];
-  if (m) { const k = m.object.userData.menu; if (k === 'a1' || k === 'a2') setRoom(k); else if (k === 'dn') setTod(tod === 'day' ? 'night' : 'day'); else setMode(mode === 'pano' ? 'walk' : 'pano'); return; }
+  if (m) { const k = m.object.userData.menu; if (D.rooms[k]) setRoom(k); else if (k === 'dn') setTod(tod === 'day' ? 'night' : 'day'); else setMode(mode === 'pano' ? 'walk' : 'pano'); return; }
   if (mode === 'pano') { const h = ray.intersectObjects(markers.children, true)[0]; if (h) { let o = h.object; while (o && !o.userData.to) o = o.parent; if (o) goPano(o.userData.to); } }
   else { const h = ray.intersectObject(floorPlane)[0]; if (h) teleportTo(h.point); }
 }
