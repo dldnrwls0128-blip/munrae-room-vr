@@ -109,7 +109,7 @@ function buildMarkers(id) {
 
 // ---------- in-VR menu (A1 / A2 / 주간·야간 / 보행)
 const vrMenu = new THREE.Group(); vrMenu.visible = false; scene.add(vrMenu);
-const menuItems = [['a1', 'A1'], ['a2', 'A2'], ['b1', 'B'], ['dn', '주간/야간'], ['mode', '360°/보행']];
+const menuItems = [['a1', 'A1'], ['a2', 'A2'], ['b1', 'B'], ['c1', 'C'], ['dn', '주간/야간'], ['mode', '360°/보행']];
 menuItems.forEach(([k, t], i) => {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.055), new THREE.MeshBasicMaterial({ map: labelTex(t), transparent: true, depthTest: false }));
   m.position.set((i - (menuItems.length - 1) / 2) * 0.235, 0, 0); m.renderOrder = 5; m.userData.menu = k; vrMenu.add(m);
